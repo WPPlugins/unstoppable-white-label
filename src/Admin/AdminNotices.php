@@ -1,0 +1,213 @@
+<?php
+/**
+ * Admin Notices Class.
+ *
+ * Handles all admin dashboard notices for the plugin.
+ *
+ * @package Unstoppable_White_Label
+ */
+
+namespace Unstoppable\WhiteLabel\Admin;
+
+use Unstoppable\WhiteLabel\Plugin;
+
+// Prevent direct access.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * AdminNotices Class.
+ *
+ * @since 1.0.0
+ */
+class AdminNotices {
+
+	/**
+	 * Plugin prefix.
+	 *
+	 * @var string
+	 */
+	private $prefix = 'uswl';
+
+	/**
+	 * Plugin name.
+	 *
+	 * @var string
+	 */
+	private $plugin_name = 'Unstoppable White Label';
+
+	/**
+	 * Display all active notices.
+	 *
+	 * @return void
+	 */
+	public function display_notices() {
+		// Only show to admins.
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		// Welcome/Setup notice (shows once after activation).
+		$this->maybe_show_welcome_notice();
+
+		// Review request (shows after 7 days of use).
+		$this->maybe_show_review_notice();
+	}
+
+	/**
+	 * Welcome/Setup notice after plugin activation.
+	 *
+	 * @return void
+	 */
+	private function maybe_show_welcome_notice() {
+		// Check if already dismissed.
+		if ( get_option( $this->prefix . '_welcome_notice_dismissed' ) ) {
+			return;
+		}
+
+		// Only show on dashboard and plugin pages.
+		$screen = get_current_screen();
+		if ( ! $screen || ( 'dashboard' !== $screen->id && false === strpos( $screen->id, $this->prefix ) && false === strpos( $screen->id, 'unstoppable-white-label' ) ) ) {
+			return;
+		}
+
+		?>
+		<div class="notice notice-success is-dismissible <?php echo esc_attr( $this->prefix ); ?>-notice" data-notice="welcome">
+			<p>
+				<strong><?php echo esc_html( $this->plugin_name ); ?></strong> —
+				<?php esc_html_e( 'Thanks for installing! Get started by configuring your settings.', 'unstoppable-white-label' ); ?>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=unstoppable-white-label' ) ); ?>" class="button button-primary" style="margin-left: 10px;">
+					<?php esc_html_e( 'Go to Settings', 'unstoppable-white-label' ); ?>
+				</a>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Review request notice after 7 days.
+	 *
+	 * @return void
+	 */
+	private function maybe_show_review_notice() {
+		// Check if already dismissed.
+		if ( get_option( $this->prefix . '_review_notice_dismissed' ) ) {
+			return;
+		}
+
+		// Check install date.
+		$install_date = get_option( $this->prefix . '_installed_at' );
+		if ( ! $install_date ) {
+			return;
+		}
+
+		// Show after 7 days.
+		if ( time() < ( $install_date + ( 7 * DAY_IN_SECONDS ) ) ) {
+			return;
+		}
+
+		// Only show on plugin pages.
+		$screen = get_current_screen();
+		if ( ! $screen || ( false === strpos( $screen->id, $this->prefix ) && false === strpos( $screen->id, 'unstoppable-white-label' ) ) ) {
+			return;
+		}
+
+		?>
+		<div class="notice notice-info is-dismissible <?php echo esc_attr( $this->prefix ); ?>-notice" data-notice="review">
+			<p>
+				<?php
+				printf(
+					/* translators: %s: Plugin name */
+					esc_html__( 'Enjoying %s? Please leave a review to help others discover the plugin!', 'unstoppable-white-label' ),
+					'<strong>' . esc_html( $this->plugin_name ) . '</strong>'
+				);
+				?>
+				<a href="https://wordpress.org/support/plugin/unstoppable-white-label/reviews/#new-post" target="_blank" class="button button-primary" style="margin-left: 10px;">
+					<?php esc_html_e( 'Leave a Review', 'unstoppable-white-label' ); ?>
+				</a>
+				<button type="button" class="button <?php echo esc_attr( $this->prefix ); ?>-dismiss-notice" data-notice="review" style="margin-left: 5px;">
+					<?php esc_html_e( 'Maybe Later', 'unstoppable-white-label' ); ?>
+				</button>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * AJAX handler to dismiss notices.
+	 *
+	 * @return void
+	 */
+	public function ajax_dismiss_notice() {
+		// Verify nonce.
+		check_ajax_referer( 'uswl_admin_nonce', 'nonce' );
+
+		// Verify permissions.
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( 'Permission denied.' );
+		}
+
+		$notice = isset( $_POST['notice'] ) ? sanitize_key( $_POST['notice'] ) : '';
+
+		if ( empty( $notice ) ) {
+			wp_send_json_error( 'Invalid notice.' );
+		}
+
+		// Save dismissal.
+		update_option( $this->prefix . '_' . $notice . '_notice_dismissed', true );
+
+		wp_send_json_success();
+	}
+
+	/**
+	 * Enqueue notice scripts.
+	 *
+	 * @return void
+	 */
+	public function enqueue_scripts() {
+		// Only load on admin pages where notices might show.
+		if ( ! is_admin() ) {
+			return;
+		}
+
+		// Inline script for notice dismissal.
+		$script = "
+			jQuery(document).ready(function($) {
+				// Handle WordPress default dismiss button.
+				$(document).on('click', '.uswl-notice .notice-dismiss', function() {
+					var notice = $(this).closest('.uswl-notice').data('notice');
+					if (notice) {
+						$.ajax({
+							url: ajaxurl,
+							type: 'POST',
+							data: {
+								action: 'uswl_dismiss_notice',
+								notice: notice,
+								nonce: typeof uswlAdmin !== 'undefined' ? uswlAdmin.nonce : ''
+							}
+						});
+					}
+				});
+
+				// Handle custom dismiss buttons.
+				$(document).on('click', '.uswl-dismiss-notice', function(e) {
+					e.preventDefault();
+					var notice = $(this).data('notice');
+					$(this).closest('.uswl-notice').fadeOut();
+					$.ajax({
+						url: ajaxurl,
+						type: 'POST',
+						data: {
+							action: 'uswl_dismiss_notice',
+							notice: notice,
+							nonce: typeof uswlAdmin !== 'undefined' ? uswlAdmin.nonce : ''
+						}
+					});
+				});
+			});
+		";
+
+		wp_add_inline_script( 'jquery', $script );
+	}
+}
