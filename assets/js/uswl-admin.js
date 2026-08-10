@@ -148,6 +148,11 @@
 						$preview.html('<img src="' + attachment.url + '" alt="">');
 						$removeBtn.show();
 						USWL.markUnsaved();
+
+						// Show background options if this is the login background image
+						if (target === 'login-bg-image') {
+							$('#uswl-bg-size-row, #uswl-bg-position-row, #uswl-bg-repeat-row').show();
+						}
 					});
 				}
 
@@ -167,6 +172,11 @@
 				$preview.empty();
 				$(this).hide();
 				USWL.markUnsaved();
+
+				// Hide background options if this is the login background image
+				if (target === 'login-bg-image') {
+					$('#uswl-bg-size-row, #uswl-bg-position-row, #uswl-bg-repeat-row').hide();
+				}
 			});
 		},
 

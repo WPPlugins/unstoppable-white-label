@@ -66,9 +66,15 @@ class AdminNotices {
 			return;
 		}
 
-		// Only show on dashboard and plugin pages.
+		// Auto-dismiss if user is on the plugin settings page (they found it!).
 		$screen = get_current_screen();
-		if ( ! $screen || ( 'dashboard' !== $screen->id && false === strpos( $screen->id, $this->prefix ) && false === strpos( $screen->id, 'unstoppable-white-label' ) ) ) {
+		if ( $screen && false !== strpos( $screen->id, 'unstoppable-white-label' ) ) {
+			update_option( $this->prefix . '_welcome_notice_dismissed', true );
+			return;
+		}
+
+		// Only show on dashboard.
+		if ( ! $screen || 'dashboard' !== $screen->id ) {
 			return;
 		}
 
@@ -171,6 +177,11 @@ class AdminNotices {
 			return;
 		}
 
+		// Add a nonce for notice dismissal.
+		wp_localize_script( 'jquery', 'uswlNotices', array(
+			'nonce' => wp_create_nonce( 'uswl_admin_nonce' ),
+		) );
+
 		// Inline script for notice dismissal.
 		$script = "
 			jQuery(document).ready(function($) {
@@ -184,7 +195,7 @@ class AdminNotices {
 							data: {
 								action: 'uswl_dismiss_notice',
 								notice: notice,
-								nonce: typeof uswlAdmin !== 'undefined' ? uswlAdmin.nonce : ''
+								nonce: uswlNotices.nonce
 							}
 						});
 					}
@@ -201,7 +212,7 @@ class AdminNotices {
 						data: {
 							action: 'uswl_dismiss_notice',
 							notice: notice,
-							nonce: typeof uswlAdmin !== 'undefined' ? uswlAdmin.nonce : ''
+							nonce: uswlNotices.nonce
 						}
 					});
 				});

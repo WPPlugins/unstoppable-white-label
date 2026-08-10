@@ -113,27 +113,58 @@ class LoginBranding {
 		$css = '';
 
 		// === PAGE BACKGROUND ===
-		$bg_color = $this->settings->get( 'login.background_color', '' );
-		$bg_image = $this->settings->get( 'login.background_image_url', '' );
+		$bg_color      = $this->settings->get( 'login.background_color', '' );
+		$bg_image      = $this->settings->get( 'login.background_image_url', '' );
+		$form_position = $this->settings->get( 'login.form_position', 'center' );
 
-		if ( $bg_color || $bg_image ) {
-			$css .= "/* Page Background */\n";
-			$css .= "body.login {\n";
-			if ( $bg_color ) {
-				$css .= "  background-color: " . esc_attr( $bg_color ) . ";\n";
-			}
-			if ( $bg_image ) {
+		// Background color always applies to body
+		if ( $bg_color ) {
+			$css .= "/* Page Background Color */\n";
+			$css .= "body.login { background-color: " . esc_attr( $bg_color ) . "; }\n";
+		}
+
+		// Background image handling depends on form position
+		if ( $bg_image ) {
+			$bg_size     = $this->settings->get( 'login.background_size', 'cover' );
+			$bg_position = $this->settings->get( 'login.background_position', 'center center' );
+			$bg_repeat   = $this->settings->get( 'login.background_repeat', 'no-repeat' );
+
+			if ( 'center' === $form_position ) {
+				// Center: background covers full page
+				$css .= "/* Page Background Image - Full */\n";
+				$css .= "body.login {\n";
 				$css .= "  background-image: url('" . esc_url( $bg_image ) . "');\n";
-				$css .= "  background-size: cover;\n";
-				$css .= "  background-position: center center;\n";
-				$css .= "  background-repeat: no-repeat;\n";
+				$css .= "  background-size: " . esc_attr( $bg_size ) . ";\n";
+				$css .= "  background-position: " . esc_attr( $bg_position ) . ";\n";
+				$css .= "  background-repeat: " . esc_attr( $bg_repeat ) . ";\n";
 				$css .= "  background-attachment: fixed;\n";
+				$css .= "}\n";
+			} else {
+				// Left/Right: background only on opposite side using pseudo-element
+				$side = ( 'left' === $form_position ) ? 'left' : 'right';
+				$opposite = ( 'left' === $form_position ) ? 'right' : 'left';
+				
+				$css .= "/* Page Background Image - Split Screen */\n";
+				$css .= "body.login::after {\n";
+				$css .= "  content: '';\n";
+				$css .= "  position: fixed;\n";
+				$css .= "  top: 0;\n";
+				$css .= "  {$opposite}: 0;\n";
+				$css .= "  width: calc(100% - 450px);\n";
+				$css .= "  height: 100%;\n";
+				$css .= "  background-image: url('" . esc_url( $bg_image ) . "');\n";
+				$css .= "  background-size: " . esc_attr( $bg_size ) . ";\n";
+				$css .= "  background-position: " . esc_attr( $bg_position ) . ";\n";
+				$css .= "  background-repeat: " . esc_attr( $bg_repeat ) . ";\n";
+				$css .= "  z-index: -1;\n";
+				$css .= "}\n";
+				$css .= "@media only screen and (max-width: 649px) {\n";
+				$css .= "  body.login::after { display: none; }\n";
+				$css .= "}\n";
 			}
-			$css .= "}\n";
 		}
 
 		// === FORM POSITION ===
-		$form_position = $this->settings->get( 'login.form_position', 'center' );
 		$form_bg_color = $this->settings->get( 'login.form_background_color', '' ) ?: '#ffffff';
 
 		if ( 'left' === $form_position ) {

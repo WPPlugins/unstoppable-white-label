@@ -188,6 +188,75 @@ $uswl_login = $settings['login'] ?? array();
 				</p>
 			</td>
 		</tr>
+
+		<tr id="uswl-bg-size-row" style="<?php echo empty( $uswl_login['background_image_url'] ) ? 'display:none;' : ''; ?>">
+			<th scope="row">
+				<label for="uswl-login-bg-size"><?php esc_html_e( 'Background Size', 'unstoppable-white-label' ); ?></label>
+			</th>
+			<td>
+				<select id="uswl-login-bg-size" name="login[background_size]">
+					<option value="cover" <?php selected( $uswl_login['background_size'] ?? 'cover', 'cover' ); ?>>
+						<?php esc_html_e( 'Cover (fill screen, may crop)', 'unstoppable-white-label' ); ?>
+					</option>
+					<option value="contain" <?php selected( $uswl_login['background_size'] ?? 'cover', 'contain' ); ?>>
+						<?php esc_html_e( 'Contain (fit entire image)', 'unstoppable-white-label' ); ?>
+					</option>
+					<option value="auto" <?php selected( $uswl_login['background_size'] ?? 'cover', 'auto' ); ?>>
+						<?php esc_html_e( 'Auto (original size)', 'unstoppable-white-label' ); ?>
+					</option>
+					<option value="100% 100%" <?php selected( $uswl_login['background_size'] ?? 'cover', '100% 100%' ); ?>>
+						<?php esc_html_e( 'Stretch (fill screen, may distort)', 'unstoppable-white-label' ); ?>
+					</option>
+				</select>
+			</td>
+		</tr>
+
+		<tr id="uswl-bg-position-row" style="<?php echo empty( $uswl_login['background_image_url'] ) ? 'display:none;' : ''; ?>">
+			<th scope="row">
+				<label for="uswl-login-bg-position"><?php esc_html_e( 'Background Position', 'unstoppable-white-label' ); ?></label>
+			</th>
+			<td>
+				<select id="uswl-login-bg-position" name="login[background_position]">
+					<option value="center center" <?php selected( $uswl_login['background_position'] ?? 'center center', 'center center' ); ?>>
+						<?php esc_html_e( 'Center', 'unstoppable-white-label' ); ?>
+					</option>
+					<option value="top center" <?php selected( $uswl_login['background_position'] ?? 'center center', 'top center' ); ?>>
+						<?php esc_html_e( 'Top', 'unstoppable-white-label' ); ?>
+					</option>
+					<option value="bottom center" <?php selected( $uswl_login['background_position'] ?? 'center center', 'bottom center' ); ?>>
+						<?php esc_html_e( 'Bottom', 'unstoppable-white-label' ); ?>
+					</option>
+					<option value="left center" <?php selected( $uswl_login['background_position'] ?? 'center center', 'left center' ); ?>>
+						<?php esc_html_e( 'Left', 'unstoppable-white-label' ); ?>
+					</option>
+					<option value="right center" <?php selected( $uswl_login['background_position'] ?? 'center center', 'right center' ); ?>>
+						<?php esc_html_e( 'Right', 'unstoppable-white-label' ); ?>
+					</option>
+				</select>
+			</td>
+		</tr>
+
+		<tr id="uswl-bg-repeat-row" style="<?php echo empty( $uswl_login['background_image_url'] ) ? 'display:none;' : ''; ?>">
+			<th scope="row">
+				<label for="uswl-login-bg-repeat"><?php esc_html_e( 'Background Repeat', 'unstoppable-white-label' ); ?></label>
+			</th>
+			<td>
+				<select id="uswl-login-bg-repeat" name="login[background_repeat]">
+					<option value="no-repeat" <?php selected( $uswl_login['background_repeat'] ?? 'no-repeat', 'no-repeat' ); ?>>
+						<?php esc_html_e( 'No Repeat', 'unstoppable-white-label' ); ?>
+					</option>
+					<option value="repeat" <?php selected( $uswl_login['background_repeat'] ?? 'no-repeat', 'repeat' ); ?>>
+						<?php esc_html_e( 'Repeat (tile)', 'unstoppable-white-label' ); ?>
+					</option>
+					<option value="repeat-x" <?php selected( $uswl_login['background_repeat'] ?? 'no-repeat', 'repeat-x' ); ?>>
+						<?php esc_html_e( 'Repeat Horizontally', 'unstoppable-white-label' ); ?>
+					</option>
+					<option value="repeat-y" <?php selected( $uswl_login['background_repeat'] ?? 'no-repeat', 'repeat-y' ); ?>>
+						<?php esc_html_e( 'Repeat Vertically', 'unstoppable-white-label' ); ?>
+					</option>
+				</select>
+			</td>
+		</tr>
 	</tbody>
 </table>
 
