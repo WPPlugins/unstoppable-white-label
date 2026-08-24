@@ -4,7 +4,7 @@ Donate link: https://unstoppablesolutions.app/donate
 Tags: white label, branding, admin, login, customize
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 1.2.18
+Stable tag: 1.2.19
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html

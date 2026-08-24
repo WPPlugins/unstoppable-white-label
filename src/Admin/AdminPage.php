@@ -237,7 +237,15 @@ class AdminPage {
 		);
 
 		$admins = array();
+		$seen_ids = array();
+		
 		foreach ( $users as $user ) {
+			// Skip duplicates (can happen in multisite or with certain plugins).
+			if ( in_array( $user->ID, $seen_ids, true ) ) {
+				continue;
+			}
+			$seen_ids[] = $user->ID;
+			
 			$admins[] = array(
 				'id'    => $user->ID,
 				'name'  => $user->display_name,
