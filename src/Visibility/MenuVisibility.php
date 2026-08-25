@@ -122,7 +122,16 @@ class MenuVisibility {
 
 		$hidden = array();
 
+		// While previewing, never hide our own menu — otherwise the admin has
+		// no way back until the 10-minute session expires.
+		$uswl_own_menu = \Unstoppable\WhiteLabel\Admin\AdminPage::PAGE_SLUG;
+		$uswl_previewing = $this->capabilities->is_preview_mode();
+
 		foreach ( $menus_to_hide as $menu_slug ) {
+			if ( $uswl_previewing && $uswl_own_menu === $menu_slug ) {
+				continue;
+			}
+
 			remove_menu_page( $menu_slug );
 			$hidden[] = $menu_slug;
 		}

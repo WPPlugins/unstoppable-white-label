@@ -54,6 +54,25 @@ $uswl_admin = $settings['admin'] ?? array();
 
 		<tr>
 			<th scope="row">
+				<?php esc_html_e( 'Site Icon', 'unstoppable-white-label' ); ?>
+			</th>
+			<td>
+				<label for="uswl-hide-site-icon" style="display: block; margin-bottom: 8px;">
+					<input type="checkbox" 
+						   id="uswl-hide-site-icon" 
+						   name="admin[hide_site_icon]" 
+						   value="1" 
+						   <?php checked( ! empty( $uswl_admin['hide_site_icon'] ) ); ?>>
+					<?php esc_html_e( 'Hide the site icon next to the site name', 'unstoppable-white-label' ); ?>
+				</label>
+				<p class="description">
+					<?php esc_html_e( 'Removes the small icon WordPress shows beside the site name in the admin bar. The site name and its menu stay visible.', 'unstoppable-white-label' ); ?>
+				</p>
+			</td>
+		</tr>
+
+		<tr>
+			<th scope="row">
 				<label for="uswl-custom-logo"><?php esc_html_e( 'Replace Logo', 'unstoppable-white-label' ); ?></label>
 			</th>
 			<td>

@@ -75,6 +75,7 @@ if ( isset( $_POST['uswl_save_settings'] ) ) {
 			// Admin bar
 			'howdy_text'          => isset( $_POST['admin']['howdy_text'] ) ? sanitize_text_field( wp_unslash( $_POST['admin']['howdy_text'] ) ) : '',
 			'hide_wp_logo'        => isset( $_POST['admin']['hide_wp_logo'] ) ? 1 : 0,
+			'hide_site_icon'      => isset( $_POST['admin']['hide_site_icon'] ) ? 1 : 0,
 			'custom_logo_id'      => isset( $_POST['admin']['custom_logo_id'] ) ? absint( $_POST['admin']['custom_logo_id'] ) : 0,
 			'custom_logo_url'     => isset( $_POST['admin']['custom_logo_url'] ) ? esc_url_raw( wp_unslash( $_POST['admin']['custom_logo_url'] ) ) : '',
 			'remove_logo_link'    => isset( $_POST['admin']['remove_logo_link'] ) ? 1 : 0,
@@ -153,6 +154,25 @@ if ( isset( $_POST['uswl_save_settings'] ) ) {
 <div class="wrap uswl-settings-wrap">
 	<h1><?php esc_html_e( 'Unstoppable White Label', 'unstoppable-white-label' ); ?></h1>
 	
+	<?php
+	// Check if user is a WL admin (can use preview mode).
+	$uswl_capabilities = \Unstoppable\WhiteLabel\Plugin::instance()->loader()->get_module( 'capabilities' );
+	$uswl_is_wl_admin = $uswl_capabilities && $uswl_capabilities->is_whitelabel_admin();
+	$uswl_is_preview = $uswl_capabilities && $uswl_capabilities->is_preview_mode();
+	
+	if ( $uswl_is_wl_admin && ! $uswl_is_preview ) :
+	?>
+	<div class="uswl-preview-box" style="background: #f0f6fc; border: 1px solid #72aee6; border-left: 4px solid #72aee6; padding: 12px 15px; margin: 15px 0; display: flex; align-items: center; justify-content: space-between;">
+		<div>
+			<strong><?php esc_html_e( 'Preview Mode', 'unstoppable-white-label' ); ?></strong>
+			<span style="color: #50575e; margin-left: 10px;"><?php esc_html_e( 'See what your clients will see (10 min session).', 'unstoppable-white-label' ); ?></span>
+		</div>
+		<button type="button" class="button button-primary" id="uswl-enable-preview">
+			<?php esc_html_e( 'Enter Preview Mode', 'unstoppable-white-label' ); ?>
+		</button>
+	</div>
+	<?php endif; ?>
+
 	<?php if ( $uswl_save_message ) : ?>
 		<div class="notice notice-success is-dismissible"><p><strong><?php echo esc_html( $uswl_save_message ); ?></strong></p></div>
 	<?php endif; ?>

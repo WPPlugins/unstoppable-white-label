@@ -61,6 +61,7 @@ class Defaults {
 				// Admin bar
 				'howdy_text'          => '',
 				'hide_wp_logo'        => false,
+				'hide_site_icon'      => false,
 				'custom_logo_id'      => 0,
 				'custom_logo_url'     => '',
 				'remove_logo_link'    => false,

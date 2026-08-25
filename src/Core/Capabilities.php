@@ -112,6 +112,11 @@ class Capabilities {
 			return false;
 		}
 
+		// Check for preview mode - if active, apply branding even for WL admins.
+		if ( $this->is_preview_mode() ) {
+			return true;
+		}
+
 		// WL admins see real WordPress.
 		if ( $this->is_whitelabel_admin() ) {
 			return false;
@@ -125,6 +130,62 @@ class Capabilities {
 		 * @param bool $should_apply Whether branding should apply.
 		 */
 		return apply_filters( 'uswl_should_apply_branding', true );
+	}
+
+	/**
+	 * Check if preview mode is active.
+	 *
+	 * @return bool
+	 */
+	public function is_preview_mode() {
+		$user_id = get_current_user_id();
+		if ( ! $user_id ) {
+			return false;
+		}
+
+		$preview_until = get_user_meta( $user_id, 'uswl_preview_mode', true );
+		
+		// Check if preview mode is active and not expired (10 minute limit).
+		if ( $preview_until && time() < (int) $preview_until ) {
+			return true;
+		}
+
+		// Clean up expired preview mode.
+		if ( $preview_until ) {
+			delete_user_meta( $user_id, 'uswl_preview_mode' );
+		}
+
+		return false;
+	}
+
+	/**
+	 * Enable preview mode for current user.
+	 *
+	 * @return bool
+	 */
+	public function enable_preview_mode() {
+		$user_id = get_current_user_id();
+		if ( ! $user_id ) {
+			return false;
+		}
+
+		// Set preview mode for 10 minutes.
+		$expires = time() + ( 10 * MINUTE_IN_SECONDS );
+		return update_user_meta( $user_id, 'uswl_preview_mode', $expires );
+	}
+
+	/**
+	 * Disable preview mode for current user.
+	 *
+	 * @return bool
+	 */
+	public function disable_preview_mode() {
+		$user_id = get_current_user_id();
+		if ( ! $user_id ) {
+			return false;
+		}
+
+		return delete_user_meta( $user_id, 'uswl_preview_mode' );
 	}
 
 	/**

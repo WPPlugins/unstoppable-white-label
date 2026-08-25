@@ -71,6 +71,7 @@ class Loader {
 		$this->add_action( 'admin_notices', array( $this, 'display_admin_notices' ), 10 );
 		$this->add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_notice_scripts' ), 10 );
 		$this->add_action( 'wp_ajax_uswl_dismiss_notice', array( $this, 'ajax_dismiss_notice' ) );
+		$this->add_action( 'admin_init', array( $this, 'handle_preview_exit_fallback' ), 1 );
 
 		// AJAX handlers.
 		$this->add_action( 'wp_ajax_uswl_save_settings', array( $this, 'ajax_save_settings' ) );
@@ -81,6 +82,7 @@ class Loader {
 		$this->add_action( 'wp_ajax_uswl_get_adminbar', array( $this, 'ajax_get_adminbar' ) );
 		$this->add_action( 'wp_ajax_uswl_get_plugins', array( $this, 'ajax_get_plugins' ) );
 		$this->add_action( 'wp_ajax_uswl_get_widgets', array( $this, 'ajax_get_widgets' ) );
+		$this->add_action( 'wp_ajax_uswl_preview_mode', array( $this, 'ajax_preview_mode' ) );
 
 		// Login branding.
 		$this->add_action( 'login_enqueue_scripts', array( $this, 'login_enqueue_styles' ), 10 );
@@ -91,7 +93,8 @@ class Loader {
 		$this->add_filter( 'admin_footer_text', array( $this, 'filter_admin_footer_text' ), 10 );
 		$this->add_filter( 'update_footer', array( $this, 'filter_update_footer' ), 999 );
 		$this->add_filter( 'gettext', array( $this, 'filter_howdy_text' ), 20, 3 );
-		$this->add_action( 'admin_bar_menu', array( $this, 'modify_admin_bar' ), 11 ); // Priority 11 = after wp-logo (1-10), so appears on left
+		$this->add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_logo' ), 0 ); // Priority 0 so the logo is the FIRST node registered (far left).
+		$this->add_action( 'admin_bar_menu', array( $this, 'modify_admin_bar' ), 999 ); // High priority to ensure we run after WP logo is added
 		$this->add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_branding_styles' ), 10 );
 		$this->add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_custom_logo_css' ), 10 );
 		$this->add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_custom_logo_css' ), 10 );
@@ -452,6 +455,30 @@ class Loader {
 	}
 
 	/**
+	 * Handle the no-JavaScript preview exit fallback link.
+	 *
+	 * @return void
+	 */
+	public function handle_preview_exit_fallback() {
+		$admin_notices = $this->get_module( 'admin_notices' );
+		if ( $admin_notices ) {
+			$admin_notices->maybe_handle_exit_fallback();
+		}
+	}
+
+	/**
+	 * Handle AJAX preview mode toggle.
+	 *
+	 * @return void
+	 */
+	public function ajax_preview_mode() {
+		$ajax = $this->get_module( 'ajax' );
+		if ( $ajax ) {
+			$ajax->handle_preview_mode();
+		}
+	}
+
+	/**
 	 * Enqueue login styles.
 	 *
 	 * @return void
@@ -537,6 +564,19 @@ class Loader {
 
 	/**
 	 * Modify admin bar.
+	 *
+	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
+	 * @return void
+	 */
+	public function add_admin_bar_logo( $wp_admin_bar ) {
+		$admin_branding = $this->get_module( 'admin_branding' );
+		if ( $admin_branding ) {
+			$admin_branding->add_admin_bar_logo( $wp_admin_bar );
+		}
+	}
+
+	/**
+	 * Modify the admin bar.
 	 *
 	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
 	 * @return void

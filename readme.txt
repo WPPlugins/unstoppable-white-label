@@ -4,7 +4,7 @@ Donate link: https://unstoppablesolutions.app/donate
 Tags: white label, branding, admin, login, customize
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 1.2.19
+Stable tag: 1.2.26
 Requires PHP: 7.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -138,6 +138,18 @@ No. This plugin only makes visual changes. Hidden items are still accessible via
 6. Tools – import, export, and reset settings
 
 == Changelog ==
+
+= 1.2.26 =
+* Fixed: Custom admin bar logo rendered at full size for White Label Administrators because the sizing CSS was skipped for them.
+* Fixed: "Enter Preview Mode" / "Exit Preview Mode" buttons silently failed instead of reporting errors.
+* Fixed: Preview mode reload was blocked by the unsaved-changes warning triggered on page load by the colour pickers.
+* Fixed: "Exit Preview Mode" bar had no JavaScript attached outside the plugin settings screen.
+* Added: No-JavaScript fallback link to exit preview mode.
+* Fixed: The plugin's own admin menu can no longer be hidden while preview mode is active.
+* Added: "Hide the site icon" option in Admin Bar settings, removes the core site icon beside the site name.
+* Fixed: Custom admin bar logo appeared at the far right of the left-hand items instead of first position.
+* Added: uswl_admin_bar_logo_position filter ('left' or 'right').
+* Fixed: Asset cache-busting version was pinned to an old value, causing stale CSS/JS to be served.
 
 = 1.2.7 =
 * Fixed: Moved inline script to enqueued JS file

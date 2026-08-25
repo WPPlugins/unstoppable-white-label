@@ -62,6 +62,10 @@
 
 			// Warn on leave (only if NOT submitting form)
 			$(window).on('beforeunload', this.warnUnsaved.bind(this));
+
+			// Preview mode
+			$(document).on('click', '#uswl-enable-preview', this.enablePreviewMode.bind(this));
+			$(document).on('click', '#uswl-exit-preview', this.disablePreviewMode.bind(this));
 		},
 
 		/**
@@ -461,6 +465,82 @@
 
 			$checkboxes.prop('checked', false);
 			this.markUnsaved();
+		},
+
+		/**
+		 * Enable preview mode.
+		 */
+		enablePreviewMode: function(e) {
+			this.togglePreviewMode(e, 'enable', 'Enter Preview Mode');
+		},
+
+		/**
+		 * Disable preview mode.
+		 */
+		disablePreviewMode: function(e) {
+			this.togglePreviewMode(e, 'disable', 'Exit Preview Mode');
+		},
+
+		/**
+		 * Shared preview mode toggle.
+		 *
+		 * @param {Event}  e            Click event.
+		 * @param {string} mode         'enable' or 'disable'.
+		 * @param {string} originalText Button label to restore on failure.
+		 */
+		togglePreviewMode: function(e, mode, originalText) {
+			e.preventDefault();
+
+			var $button = $(e.currentTarget);
+
+			// Guard against double-clicks.
+			if ($button.prop('disabled')) {
+				return;
+			}
+
+			$button.prop('disabled', true).text('Please wait...');
+
+			$.ajax({
+				url: uswlAdmin.ajaxUrl,
+				type: 'POST',
+				dataType: 'json',
+				data: {
+					action: 'uswl_preview_mode',
+					preview_action: mode,
+					nonce: uswlAdmin.nonce
+				}
+			}).done(function(response) {
+				if (response && response.success) {
+					USWL.forceReload();
+					return;
+				}
+
+				// wp_send_json_error() returns HTTP 200, so it lands here, not in
+				// .fail(). Surface the message instead of failing silently.
+				var message = (response && response.data && response.data.message)
+					? response.data.message
+					: 'Could not toggle preview mode. Please refresh the page and try again.';
+
+				$button.prop('disabled', false).text(originalText);
+				window.alert(message);
+			}).fail(function(jqXHR) {
+				$button.prop('disabled', false).text(originalText);
+				window.alert('Preview mode request failed (HTTP ' + jqXHR.status + '). Check the browser console for details.');
+			});
+		},
+
+		/**
+		 * Reload the page, bypassing the unsaved-changes warning.
+		 *
+		 * wpColorPicker fires change events on init, which flips hasUnsaved to
+		 * true on page load. Without clearing it first, the reload triggers a
+		 * "Leave site?" confirm and the button appears to do nothing.
+		 */
+		forceReload: function() {
+			USWL.hasUnsaved = false;
+			$(window).off('beforeunload');
+			window.onbeforeunload = null;
+			window.location.reload();
 		},
 
 		/**

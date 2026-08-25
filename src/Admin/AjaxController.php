@@ -392,6 +392,7 @@ class AjaxController {
 			$sanitized['admin']['footer_text'] = isset( $raw['admin']['footer_text'] ) ? sanitize_text_field( $raw['admin']['footer_text'] ) : '';
 			$sanitized['admin']['howdy_text'] = isset( $raw['admin']['howdy_text'] ) ? sanitize_text_field( $raw['admin']['howdy_text'] ) : '';
 			$sanitized['admin']['hide_wp_logo'] = ! empty( $raw['admin']['hide_wp_logo'] );
+			$sanitized['admin']['hide_site_icon'] = ! empty( $raw['admin']['hide_site_icon'] );
 			$sanitized['admin']['custom_logo_id'] = isset( $raw['admin']['custom_logo_id'] ) ? absint( $raw['admin']['custom_logo_id'] ) : 0;
 			$sanitized['admin']['custom_logo_url'] = isset( $raw['admin']['custom_logo_url'] ) ? esc_url_raw( $raw['admin']['custom_logo_url'] ) : '';
 		}
@@ -435,5 +436,40 @@ class AjaxController {
 		}
 
 		return $sanitized;
+	}
+
+	/**
+	 * Handle preview mode toggle.
+	 *
+	 * @return void
+	 */
+	public function handle_preview_mode() {
+		$verified = $this->verify_request();
+		if ( is_wp_error( $verified ) ) {
+			$this->send_error( $verified );
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified in verify_request().
+		$action = isset( $_POST['preview_action'] ) ? sanitize_text_field( wp_unslash( $_POST['preview_action'] ) ) : 'enable';
+
+		$capabilities = \Unstoppable\WhiteLabel\Plugin::instance()->loader()->get_module( 'capabilities' );
+		
+		if ( ! $capabilities ) {
+			$this->send_error( __( 'Could not access capabilities.', 'unstoppable-white-label' ) );
+		}
+
+		if ( 'enable' === $action ) {
+			$capabilities->enable_preview_mode();
+			wp_send_json_success( array(
+				'message' => __( 'Preview mode enabled for 10 minutes.', 'unstoppable-white-label' ),
+				'reload'  => true,
+			) );
+		} else {
+			$capabilities->disable_preview_mode();
+			wp_send_json_success( array(
+				'message' => __( 'Preview mode disabled.', 'unstoppable-white-label' ),
+				'reload'  => true,
+			) );
+		}
 	}
 }

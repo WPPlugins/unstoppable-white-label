@@ -136,6 +136,23 @@ class AdminBranding {
 	 * @return void
 	 */
 	public function modify_admin_bar( $wp_admin_bar ) {
+		// These apply to EVERYONE (including White Label Administrators).
+		// Remove WordPress logo if enabled.
+		if ( $this->settings->get( 'admin.hide_wp_logo', false ) ) {
+			$wp_admin_bar->remove_node( 'wp-logo' );
+			$wp_admin_bar->remove_node( 'about' );
+			$wp_admin_bar->remove_node( 'wporg' );
+			$wp_admin_bar->remove_node( 'documentation' );
+			$wp_admin_bar->remove_node( 'support-forums' );
+			$wp_admin_bar->remove_node( 'feedback' );
+		}
+
+		// NOTE: The custom logo is NOT added here. modify_admin_bar() runs at
+		// priority 999, by which point every other node is already registered,
+		// so add_node() would append the logo to the END of the left group.
+		// It is registered separately in add_admin_bar_logo() at priority 0.
+
+		// The rest only applies to non-White Label Administrators.
 		if ( ! $this->capabilities->should_apply() ) {
 			return;
 		}
@@ -146,17 +163,6 @@ class AdminBranding {
 		 * @since 1.0.0
 		 */
 		do_action( 'uswl_before_apply_branding' );
-
-		// Remove WordPress logo if enabled.
-		if ( $this->settings->get( 'admin.hide_wp_logo', false ) ) {
-			$wp_admin_bar->remove_node( 'wp-logo' );
-		}
-
-		// Add custom logo if set.
-		$custom_logo_url = $this->settings->get( 'admin.custom_logo_url', '' );
-		if ( $custom_logo_url ) {
-			$this->add_custom_logo( $wp_admin_bar, $custom_logo_url );
-		}
 
 		/**
 		 * Filters admin bar nodes to modify.
@@ -203,6 +209,28 @@ class AdminBranding {
 	}
 
 	/**
+	 * Register the custom logo node in the admin bar.
+	 *
+	 * Hooked to admin_bar_menu at priority 0 so the node is registered BEFORE
+	 * core and other plugins add theirs. WP_Admin_Bar renders nodes in the
+	 * order they were added within a group, so registering late pushes the
+	 * logo to the far right of the left-hand cluster.
+	 *
+	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
+	 * @return void
+	 */
+	public function add_admin_bar_logo( $wp_admin_bar ) {
+		// Applies to EVERYONE, including White Label Administrators.
+		$custom_logo_url = $this->settings->get( 'admin.custom_logo_url', '' );
+
+		if ( ! $custom_logo_url ) {
+			return;
+		}
+
+		$this->add_custom_logo( $wp_admin_bar, $custom_logo_url );
+	}
+
+	/**
 	 * Add custom logo to admin bar.
 	 *
 	 * @param \WP_Admin_Bar $wp_admin_bar Admin bar instance.
@@ -222,17 +250,29 @@ class AdminBranding {
 			$href = admin_url(); // Default to dashboard.
 		}
 
-		// Add main logo node at the beginning of the admin bar.
-		$wp_admin_bar->add_node(
-			array(
-				'id'    => 'uswl-custom-logo',
-				'title' => '<img src="' . esc_url( $logo_url ) . '" alt="' . esc_attr( get_bloginfo( 'name' ) ) . '" class="uswl-logo-img" />',
-				'href'  => $href,
-				'meta'  => array(
-					'class' => 'uswl-custom-logo-node',
-				),
-			)
+		/**
+		 * Filters where the custom logo sits in the admin bar.
+		 *
+		 * @since 1.2.26
+		 *
+		 * @param string $position Either 'left' (default) or 'right'.
+		 */
+		$uswl_position = apply_filters( 'uswl_admin_bar_logo_position', 'left' );
+
+		$uswl_args = array(
+			'id'    => 'uswl-custom-logo',
+			'title' => '<img src="' . esc_url( $logo_url ) . '" alt="' . esc_attr( get_bloginfo( 'name' ) ) . '" class="uswl-logo-img" />',
+			'href'  => $href,
+			'meta'  => array(
+				'class' => 'uswl-custom-logo-node',
+			),
 		);
+
+		if ( 'right' === $uswl_position ) {
+			$uswl_args['parent'] = 'top-secondary';
+		}
+
+		$wp_admin_bar->add_node( $uswl_args );
 	}
 
 	/**
@@ -243,42 +283,102 @@ class AdminBranding {
 	 * @return void
 	 */
 	public function enqueue_custom_logo_css() {
-		if ( ! $this->capabilities->should_apply() ) {
+		// NOTE: Do NOT gate this on should_apply(). modify_admin_bar() adds the
+		// custom logo node for EVERYONE (including White Label Administrators),
+		// so the sizing CSS must load for everyone too. Otherwise the raw <img>
+		// renders at its natural size and breaks out of the admin bar.
+		// The nodes only exist when the admin bar is showing.
+		if ( ! is_admin_bar_showing() ) {
 			return;
 		}
 
+		$uswl_logo_css = '';
+
+		// Hide the core site icon (.blavatar) beside the site name. Applies to
+		// everyone, same as the "remove WordPress logo" option.
+		if ( $this->settings->get( 'admin.hide_site_icon', false ) ) {
+			$uswl_logo_css .= '
+				#wpadminbar #wp-admin-bar-site-name .blavatar,
+				#wpadminbar #wp-admin-bar-site-name img.blavatar,
+				#wpadminbar #wp-admin-bar-site-name div.blavatar {
+					display: none !important;
+				}
+				#wpadminbar #wp-admin-bar-site-name > .ab-item:before {
+					content: none !important;
+				}
+			';
+		}
+
 		$custom_logo_url = $this->settings->get( 'admin.custom_logo_url', '' );
-		if ( ! $custom_logo_url ) {
+
+		if ( $custom_logo_url ) {
+			$uswl_logo_css .= '
+			/* Custom logo in admin bar - remove all backgrounds */
+			#wpadminbar #wp-admin-bar-uswl-custom-logo,
+			#wpadminbar #wp-admin-bar-uswl-custom-logo > .ab-item,
+			#wpadminbar #wp-admin-bar-uswl-custom-logo > .ab-item > img,
+			#wpadminbar #wp-admin-bar-uswl-custom-logo .ab-item,
+			#wpadminbar #wp-admin-bar-uswl-custom-logo .uswl-logo-img,
+			#wpadminbar .uswl-custom-logo-node,
+			#wpadminbar .uswl-custom-logo-node > .ab-item {
+				background: none !important;
+				background-color: transparent !important;
+				background-image: none !important;
+			}
+			#wpadminbar #wp-admin-bar-uswl-custom-logo {
+				display: block !important;
+				float: left !important;
+				height: 32px !important;
+				overflow: hidden !important;
+			}
+			#wpadminbar #wp-admin-bar-uswl-custom-logo > .ab-item {
+				height: 32px !important;
+				line-height: 32px !important;
+				padding: 0 10px !important;
+				display: flex !important;
+				align-items: center;
+				overflow: hidden !important;
+			}
+			#wpadminbar #wp-admin-bar-uswl-custom-logo .uswl-logo-img,
+			#wpadminbar #wp-admin-bar-uswl-custom-logo > .ab-item > img {
+				height: 20px !important;
+				max-height: 20px !important;
+				width: auto !important;
+				max-width: 120px !important;
+				min-width: 0 !important;
+				display: block !important;
+				position: static !important;
+				margin: 0 !important;
+				padding: 0 !important;
+				border: 0 !important;
+				border-radius: 0 !important;
+				box-shadow: none !important;
+				object-fit: contain;
+				vertical-align: middle;
+			}
+			/* Mobile: WP collapses the bar to 46px */
+			@media screen and (max-width: 782px) {
+				#wpadminbar #wp-admin-bar-uswl-custom-logo,
+				#wpadminbar #wp-admin-bar-uswl-custom-logo > .ab-item {
+					height: 46px !important;
+					line-height: 46px !important;
+				}
+			}
+			/* Hover state */
+			#wpadminbar #wp-admin-bar-uswl-custom-logo:hover > .ab-item {
+				background: rgba(255, 255, 255, 0.1) !important;
+			}
+			';
+		}
+
+		// Nothing to output.
+		if ( '' === $uswl_logo_css ) {
 			return;
 		}
 
 		// Register an empty stylesheet as anchor for inline styles.
 		wp_register_style( 'uswl-custom-logo', false, array(), USWL_VERSION );
 		wp_enqueue_style( 'uswl-custom-logo' );
-
-		$uswl_logo_css = '
-			/* Custom logo in admin bar */
-			#wpadminbar #wp-admin-bar-uswl-custom-logo {
-				display: block !important;
-			}
-			#wpadminbar #wp-admin-bar-uswl-custom-logo > .ab-item {
-				height: 32px;
-				padding: 0 10px !important;
-				display: flex !important;
-				align-items: center;
-			}
-			#wpadminbar #wp-admin-bar-uswl-custom-logo .uswl-logo-img {
-				height: 20px;
-				width: auto;
-				max-width: 120px;
-				display: block;
-				object-fit: contain;
-			}
-			/* Hover state */
-			#wpadminbar #wp-admin-bar-uswl-custom-logo:hover > .ab-item {
-				background: rgba(0, 0, 0, 0.1);
-			}
-		';
 
 		wp_add_inline_style( 'uswl-custom-logo', $uswl_logo_css );
 	}

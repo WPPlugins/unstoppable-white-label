@@ -48,11 +48,170 @@ class AdminNotices {
 			return;
 		}
 
+		// Preview mode bar (always show when active).
+		$this->maybe_show_preview_bar();
+
 		// Welcome/Setup notice (shows once after activation).
 		$this->maybe_show_welcome_notice();
 
 		// Review request (shows after 7 days of use).
 		$this->maybe_show_review_notice();
+	}
+
+	/**
+	 * Show preview mode exit bar when preview mode is active.
+	 *
+	 * @return void
+	 */
+	private function maybe_show_preview_bar() {
+		$capabilities = \Unstoppable\WhiteLabel\Plugin::instance()->loader()->get_module( 'capabilities' );
+		
+		if ( ! $capabilities || ! $capabilities->is_preview_mode() ) {
+			return;
+		}
+
+		?>
+		<div id="uswl-preview-bar" class="uswl-preview-bar">
+			<span class="uswl-preview-bar__text">
+				<span class="dashicons dashicons-visibility"></span>
+				<strong><?php esc_html_e( 'Preview Mode Active', 'unstoppable-white-label' ); ?></strong>
+				<span class="uswl-preview-bar__sub">— <?php esc_html_e( 'You are viewing the site as your clients see it.', 'unstoppable-white-label' ); ?></span>
+			</span>
+			<button type="button" id="uswl-exit-preview" class="button uswl-preview-bar__button">
+				<?php esc_html_e( 'Exit Preview Mode', 'unstoppable-white-label' ); ?>
+			</button>
+			<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=unstoppable-white-label&uswl_exit_preview=1' ), 'uswl_exit_preview' ) ); ?>" class="uswl-preview-bar__fallback">
+				<?php esc_html_e( 'Exit without JavaScript', 'unstoppable-white-label' ); ?>
+			</a>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Get the standalone "exit preview" JavaScript.
+	 *
+	 * Self-contained so it works on admin screens where uswl-admin.js is not
+	 * enqueued. Attached to jQuery via wp_add_inline_script().
+	 *
+	 * @return string
+	 */
+	private function get_preview_exit_script() {
+		return "
+			jQuery(document).ready(function($) {
+				$(document).on('click', '#uswl-exit-preview', function(e) {
+					e.preventDefault();
+					var \$button = $(this);
+					if (\$button.prop('disabled')) { return; }
+					\$button.prop('disabled', true).text('Please wait...');
+					$.ajax({
+						url: ajaxurl,
+						type: 'POST',
+						dataType: 'json',
+						data: {
+							action: 'uswl_preview_mode',
+							preview_action: 'disable',
+							nonce: uswlNotices.nonce
+						}
+					}).done(function(response) {
+						if (response && response.success) {
+							window.onbeforeunload = null;
+							$(window).off('beforeunload');
+							window.location.reload();
+							return;
+						}
+						\$button.prop('disabled', false).text('Exit Preview Mode');
+						window.alert((response && response.data && response.data.message) || uswlNotices.exitFailed);
+					}).fail(function() {
+						\$button.prop('disabled', false).text('Exit Preview Mode');
+						window.alert(uswlNotices.exitFailed);
+					});
+				});
+			});
+		";
+	}
+
+	/**
+	 * Handle the no-JavaScript "exit preview" fallback link.
+	 *
+	 * Hooked to admin_init so it can redirect before output starts.
+	 *
+	 * @return void
+	 */
+	public function maybe_handle_exit_fallback() {
+		if ( ! isset( $_GET['uswl_exit_preview'] ) ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$uswl_nonce = isset( $_GET['_wpnonce'] ) ? sanitize_key( wp_unslash( $_GET['_wpnonce'] ) ) : '';
+
+		if ( ! wp_verify_nonce( $uswl_nonce, 'uswl_exit_preview' ) ) {
+			return;
+		}
+
+		$capabilities = \Unstoppable\WhiteLabel\Plugin::instance()->loader()->get_module( 'capabilities' );
+
+		if ( $capabilities ) {
+			$capabilities->disable_preview_mode();
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=unstoppable-white-label' ) );
+		exit;
+	}
+
+	/**
+	 * Get the preview bar CSS.
+	 *
+	 * Returned as a string so it can be passed to wp_add_inline_style()
+	 * (inline <style> blocks are rejected by WordPress.org Plugin Check).
+	 *
+	 * @return string
+	 */
+	private function get_preview_bar_css() {
+		return '
+			.uswl-preview-bar {
+				position: fixed;
+				bottom: 0;
+				left: 0;
+				right: 0;
+				background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+				color: #fff;
+				padding: 12px 20px;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 20px;
+				z-index: 99999;
+				box-shadow: 0 -2px 10px rgba(0,0,0,0.2);
+			}
+			.uswl-preview-bar__text {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+			}
+			.uswl-preview-bar .dashicons-visibility {
+				font-size: 20px;
+			}
+			.uswl-preview-bar__sub {
+				opacity: 0.8;
+			}
+			.uswl-preview-bar__button {
+				background: #fff !important;
+				color: #764ba2 !important;
+				border: none !important;
+				font-weight: 600;
+			}
+			.uswl-preview-bar__fallback {
+				color: #fff;
+				opacity: 0.75;
+				font-size: 12px;
+				text-decoration: underline;
+			}
+			body.wp-admin { padding-bottom: 60px; }
+		';
 	}
 
 	/**
@@ -177,10 +336,24 @@ class AdminNotices {
 			return;
 		}
 
-		// Add a nonce for notice dismissal.
+		// Add a nonce for notice dismissal and preview mode.
 		wp_localize_script( 'jquery', 'uswlNotices', array(
-			'nonce' => wp_create_nonce( 'uswl_admin_nonce' ),
+			'nonce'      => wp_create_nonce( 'uswl_admin_nonce' ),
+			'exitFailed' => __( 'Could not exit preview mode. Preview expires automatically after 10 minutes.', 'unstoppable-white-label' ),
 		) );
+
+		// Preview bar styles + exit handler must load on EVERY admin page, not
+		// just the plugin settings page — the bar renders site-wide, but
+		// uswl-admin.js is only enqueued on the settings screen.
+		$capabilities = \Unstoppable\WhiteLabel\Plugin::instance()->loader()->get_module( 'capabilities' );
+
+		if ( $capabilities && $capabilities->is_preview_mode() ) {
+			wp_register_style( 'uswl-preview-bar', false, array(), USWL_VERSION );
+			wp_enqueue_style( 'uswl-preview-bar' );
+			wp_add_inline_style( 'uswl-preview-bar', $this->get_preview_bar_css() );
+
+			wp_add_inline_script( 'jquery', $this->get_preview_exit_script() );
+		}
 
 		// Inline script for notice dismissal.
 		$script = "
