@@ -113,8 +113,11 @@ class AjaxController {
 			return;
 		}
 
-		// Get settings - sanitize the JSON string first, then decode and sanitize the array.
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified in verify_request().
+		// Raw JSON in, sanitized array out: json_decode() below turns this into
+		// an array, and sanitize_settings() sanitizes every value before any of
+		// it is stored. phpcs cannot follow a value across json_decode(), so it
+		// reads the raw read as unsanitized and flags it.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce verified in verify_request(); value sanitized by sanitize_settings() after decode.
 		$raw_settings = isset( $_POST['settings'] ) ? wp_unslash( $_POST['settings'] ) : array();
 
 		if ( is_string( $raw_settings ) ) {
@@ -371,6 +374,10 @@ class AjaxController {
 			$sanitized['general']['enabled'] = ! empty( $raw['general']['enabled'] );
 			$sanitized['general']['delete_on_uninstall'] = ! empty( $raw['general']['delete_on_uninstall'] );
 
+			if ( isset( $raw['general']['preview_duration'] ) ) {
+				$sanitized['general']['preview_duration'] = min( 120, max( 1, absint( $raw['general']['preview_duration'] ) ) );
+			}
+
 			if ( isset( $raw['general']['admin_ids'] ) && is_array( $raw['general']['admin_ids'] ) ) {
 				$sanitized['general']['admin_ids'] = array_map( 'absint', $raw['general']['admin_ids'] );
 			}
@@ -460,8 +467,13 @@ class AjaxController {
 
 		if ( 'enable' === $action ) {
 			$capabilities->enable_preview_mode();
+			$uswl_minutes = $capabilities->get_preview_duration();
 			wp_send_json_success( array(
-				'message' => __( 'Preview mode enabled for 10 minutes.', 'unstoppable-white-label' ),
+				'message' => sprintf(
+					/* translators: %d: preview session length in minutes. */
+					_n( 'Preview mode enabled for %d minute.', 'Preview mode enabled for %d minutes.', $uswl_minutes, 'unstoppable-white-label' ),
+					$uswl_minutes
+				),
 				'reload'  => true,
 			) );
 		} else {
